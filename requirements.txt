@@ -1,0 +1,9 @@
+astroid @ file:///home/task_175935527450679/conda-bld/astroid_1759355347762/work
+astropy @ file:///home/task_176243346404912/conda-bld/astropy_1762433861856/work
+astropy-iers-data @ file:///home/task_176301983010440/conda-bld/astropy-iers-data_1763019978809/work
+asttokens @ file:///croot/asttokens_1743630435401/work
+nltk==3.10.4
+numpy @ file:///home/task_176397996305634/conda-bld/numpy_and_numpy_base_1763980680623/work/dist/numpy-2.3.5-cp313-cp313-linux_x86_64.whl#sha256=78c581a960868ba31a535f8c54fa0be861dd2d9db1419e7218ace9db5377e772
+numpydoc @ file:///croot/numpydoc_1750958631691/work
+pandas @ file:///home/task_176233227716934/conda-bld/pandas_1762332316855/work/dist/pandas-2.3.3-cp313-cp313-linux_x86_64.whl#sha256=2a8cd490d33d9b52e76e907647165bb2d5ad29518cda829f64278dfa3b83e952
+scikit-learn @ file:///home/task_175861954039045/conda-bld/scikit-learn_1758619605892/work
