@@ -54,7 +54,7 @@ html, body, [class*="css"] {
   color: var(--text);
 }
 
-header[data-testid="stHeader"] { background: transparent; height: 0; }
+header[data-testid="stHeader"] { background: transparent; height: auto; min-height: 3rem; }
 #MainMenu, footer, div[data-testid="stToolbar"] { visibility: hidden; }
 
 .block-container {
