@@ -1,4 +1,4 @@
-"""Top navigation bar: sticky header + horizontally scrolling nav pills."""
+"""Sidebar: brand, navigation and a compact catalogue/user summary."""
 
 from __future__ import annotations
 
@@ -11,47 +11,47 @@ from services import enrichment_service
 
 
 def render(engine) -> str:
-    """Draw a sticky top bar with a single-row, horizontally scrolling nav."""
-    current = app_state.page()
+    """Draw the full left sidebar and return the page the user picked."""
+    with st.sidebar:
+        # ── 1. Brand Header ──
+        st.markdown(
+            f'<div class="brand"><div class="brand-mark">CM</div>'
+            f'<div class="brand-name">{APP_NAME}</div></div>'
+            f'<div class="brand-tag">{TAGLINE}</div>',
+            unsafe_allow_html=True,
+        )
 
-    # ── Row 1: Brand + stats + theme toggle ──
-    with st.container(key="topnav_header"):
-        b1, b2, b3 = st.columns([3.0, 2.4, 1.4], vertical_alignment="center")
-        with b1:
-            st.markdown(
-                f'<div class="topnav-brand">'
-                f'<span class="brand-mark">CM</span>'
-                f'<span class="brand-name">{APP_NAME}</span>'
-                f'</div>',
-                unsafe_allow_html=True,
+        # ── 2. Navigation Tabs (radio group styled as nav list by CSS) ──
+        page = st.radio(
+            "Navigate",
+            app_state.PAGES,
+            key="nav",
+            label_visibility="collapsed",
+        )
+
+        st.markdown("<hr>", unsafe_allow_html=True)
+
+        # ── 3. Catalogue & User Info Stats ──
+        counts = database.counts()
+        stats = enrichment_service.status()
+        st.markdown(
+            f'<div class="side-stat"><span>Catalogue</span><b>{len(engine):,} movies</b></div>'
+            f'<div class="side-stat"><span>Saved</span><b>{counts["total"]}</b></div>'
+            f'<div class="side-stat"><span>Watched</span><b>{counts["watched"]}</b></div>'
+            f'<div class="side-stat"><span>Posters</span>'
+            f'<b>{"TMDB" if stats["enabled"] else "Generated"}</b></div>',
+            unsafe_allow_html=True,
+        )
+
+        # ── 4. Theme / Appearance Toggle ──
+        st.markdown('<div class="nav-section">Appearance</div>', unsafe_allow_html=True)
+        theme.toggle()
+
+        # ── 5. Footer Caption ──
+        if not stats["enabled"]:
+            st.caption(
+                "Posters come from Wikipedia and are cached locally. Set `TMDB_API_KEY` "
+                "for official artwork, release years and ratings."
             )
-        with b2:
-            counts = database.counts()
-            st.markdown(
-                f'<div class="topnav-stats">'
-                f'<span><b>{len(engine):,}</b> movies</span>'
-                f'<span><b>{counts["total"]}</b> saved</span>'
-                f'<span><b>{counts["watched"]}</b> watched</span>'
-                f'</div>',
-                unsafe_allow_html=True,
-            )
-        with b3:
-            theme.toggle()
 
-    # ── Row 2: One horizontal scrolling strip of nav pills ──
-    # Built as a single st.columns row wrapped in a scroll container.
-    # We use custom key + CSS to force flex-nowrap + overflow-x: auto.
-    with st.container(key="topnav_scroll"):
-        cols = st.columns(len(app_state.PAGES), gap="small")
-        for col, page in zip(cols, app_state.PAGES):
-            with col:
-                if st.button(
-                    page,
-                    key=f"nav_{page}",
-                    use_container_width=False,
-                    type="primary" if page == current else "secondary",
-                ):
-                    app_state.goto(page)
-                    st.rerun()
-
-    return app_state.page()
+    return page

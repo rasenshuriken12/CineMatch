@@ -14,7 +14,7 @@ from services import recommendation_service, taste_service
 
 
 def _rows(frame):
-    """DataFrame -> list of rows, the shape render_grid works with."""
+    """DataFrame -> list of rows."""
     return [row for _, row in frame.iterrows()]
 
 
@@ -28,18 +28,28 @@ def _featured(engine):
     return pool.iloc[seed % len(pool)]
 
 
+def _top10_ids(df) -> set[int]:
+    """The 10 movies in the global top 10 by rating (tiebreak by vote_count)."""
+    sort_cols = ["rating"] + (["vote_count"] if "vote_count" in df.columns else [])
+    asc = [False] * len(sort_cols)
+    top = df.sort_values(sort_cols, ascending=asc).head(10)
+    return set(int(x) for x in top["movie_id"])
+
+
 def render(engine) -> None:
     df = engine.df
     featured = _featured(engine)
     saved = database.counts()
+    top10_ids = _top10_ids(df)
 
+    # ── Page header ─────────────────────────────────────────────────────────
     st.markdown(
         ui.page_head(
             "CineMatch",
             "Discover movies beyond your usual watchlist.",
-            "Content-based recommendations over a "
-            f"{len(df):,}-film catalogue. Pick a film you love and CineMatch finds its "
-            "closest neighbours in plot, genre and cast space.",
+            f"Content-based recommendations over a {len(df):,}-film catalogue. "
+            "Pick a film you love and CineMatch finds its closest neighbours in "
+            "plot, genre and cast space.",
         ),
         unsafe_allow_html=True,
     )
@@ -51,6 +61,7 @@ def render(engine) -> None:
         chips = ui.chip(str(int(featured["year"])), "muted") + chips
     if featured.get("rating") is not None and featured["rating"] == featured["rating"]:
         chips += ui.chip(f"★ {float(featured['rating']):.1f}", "accent")
+
     st.markdown(
         theme.hero(
             movie_id=int(featured["movie_id"]),
@@ -58,8 +69,10 @@ def render(engine) -> None:
             genres=list(featured["genres"]),
             overview=ui.esc(featured["overview"]),
             poster_html=ui.poster(
-                featured["movie_id"], featured["title"],
-                featured["genres"][0] if featured["genres"] else "", featured_poster,
+                featured["movie_id"],
+                featured["title"],
+                featured["genres"][0] if featured["genres"] else "",
+                featured_poster,
                 kicker=", ".join(featured["genres"][:2]) or "CineMatch",
             ),
             chips_html=chips + ui.chip("Today's featured pick", "accent"),
@@ -103,12 +116,12 @@ def render(engine) -> None:
             app_state.goto("Explore Movies")
             st.rerun()
 
-    # ── Genre shortcuts ─────────────────────────────────────────────────────
-    st.markdown(ui.section_head("Browse by genre", "derived from the tag metadata"),
-                unsafe_allow_html=True)
-    top_genres = (
-        df["genres"].explode().value_counts().head(8).index.tolist()
+    # ── Browse by genre ─────────────────────────────────────────────────────
+    st.markdown(
+        ui.section_head("Browse by genre", "derived from the tag metadata"),
+        unsafe_allow_html=True,
     )
+    top_genres = df["genres"].explode().value_counts().head(8).index.tolist()
     genre_cols = st.columns(len(top_genres) if top_genres else 1)
     for col, genre in zip(genre_cols, top_genres):
         with col:
@@ -118,104 +131,113 @@ def render(engine) -> None:
                 app_state.goto("Explore Movies")
                 st.rerun()
 
-    # ── Surprise card ───────────────────────────────────────────────────────
+    # ── Surprise pick (only after pressing Surprise me) ─────────────────────
     roulette_id = st.session_state.get("roulette_id")
     if roulette_id and engine.has_movie(int(roulette_id)):
-        st.markdown(ui.section_head("Surprise pick", "random from the catalogue"),
-                    unsafe_allow_html=True)
-        movie_card.render_card(
-            engine.row(int(roulette_id)),
+        movie_card.render_row(
+            "Surprise pick",
+            [engine.row(int(roulette_id))],
             key="home_roulette",
-            actions=("details", "save", "similar"),
+            note="random from the catalogue",
+            top10_ids=top10_ids,
         )
 
-    # ── Personal rows ───────────────────────────────────────────────────────
+    # ── 1. Continue Watching ────────────────────────────────────────────────
     recent = app_state.recent_ids()
     if recent:
-        seed_id = recent[0]
-        recs = recommendation_service.recommend(engine, seed_id, k=4)
-        if recs:
-            st.markdown(
-                ui.section_head(f"Because you looked at {engine.title_of(seed_id)}",
-                                "similarity ranking"),
-                unsafe_allow_html=True,
-            )
-            movie_card.render_grid(
-                [engine.row(r.movie_id) for r in recs],
-                key="home_because",
-                columns=4,
-                scores=[r.score for r in recs],
-                reasons=[r.reasons for r in recs],
+        rows = [engine.row(i) for i in recent[:10] if engine.has_movie(i)]
+        if rows:
+            movie_card.render_row(
+                "Continue Watching",
+                rows,
+                key="home_continue",
+                note="recently opened",
+                top10_ids=top10_ids,
             )
 
+    # ── 2. Trending (Top 10) ────────────────────────────────────────────────
+    if "popularity" in df.columns:
+        trending = df.sort_values("popularity", ascending=False).head(10)
+    else:
+        trending = df.sort_values("rating", ascending=False).head(10)
+
+    movie_card.render_row(
+        "Trending",
+        _rows(trending),
+        key="home_trending",
+        note="Top 10 this week",
+        top10_ids=top10_ids,
+    )
+
+    # ── 3. Recommended for you ──────────────────────────────────────────────
     profile = taste_service.build_profile(df)
     if profile.has_enough_data:
         picks = recommendation_service.personalised(
-            engine, profile.signal_ids, k=4, exclude_ids=database.saved_ids()
+            engine, profile.signal_ids, k=10, exclude_ids=database.saved_ids()
         )
         if picks:
-            st.markdown(
-                ui.section_head("Recommended for you", "from your taste profile"),
-                unsafe_allow_html=True,
-            )
-            movie_card.render_grid(
+            movie_card.render_row(
+                "Recommended for you",
                 [engine.row(p.movie_id) for p in picks],
                 key="home_for_you",
-                columns=4,
+                note="from your taste profile",
                 scores=[p.score for p in picks],
-                reasons=[p.reasons for p in picks],
+                top10_ids=top10_ids,
+            )
+    elif recent:
+        seed_id = recent[0]
+        recs = recommendation_service.recommend(engine, seed_id, k=10)
+        if recs:
+            movie_card.render_row(
+                "Recommended for you",
+                [engine.row(r.movie_id) for r in recs],
+                key="home_rec_cold",
+                note=f"similar to {engine.title_of(seed_id)}",
+                scores=[r.score for r in recs],
+                top10_ids=top10_ids,
             )
 
+    # ── 4. Most watched ─────────────────────────────────────────────────────
+    if "vote_count" in df.columns:
+        most_watched = df.sort_values("vote_count", ascending=False).head(10)
+    elif "popularity" in df.columns:
+        most_watched = df.sort_values("popularity", ascending=False).head(10)
+    else:
+        most_watched = df.head(10)
+
+    movie_card.render_row(
+        "Most watched",
+        _rows(most_watched),
+        key="home_most_watched",
+        note="by vote count",
+        top10_ids=top10_ids,
+    )
+
+    # ── 5. Top Rated ────────────────────────────────────────────────────────
+    top_rated = df.sort_values("rating", ascending=False).head(10)
+    movie_card.render_row(
+        "Top Rated",
+        _rows(top_rated),
+        key="home_top_rated",
+        note="highest rated",
+        top10_ids=top10_ids,
+    )
+
+    # ── From your watchlist ─────────────────────────────────────────────────
     saved_items = database.list_items()
     if saved_items:
-        ids = [int(i["movie_id"]) for i in saved_items][:4]
+        ids = [int(i["movie_id"]) for i in saved_items][:10]
         rows = [engine.row(i) for i in ids if engine.has_movie(i)]
         if rows:
-            st.markdown(ui.section_head("From your watchlist", f"{saved['total']} saved"),
-                        unsafe_allow_html=True)
-            movie_card.render_grid(rows, key="home_saved", columns=4,
-                                   actions=("details", "save", "similar"))
-
-    # ── Continue exploring ──────────────────────────────────────────────────
-    if len(recent) > 1:
-        rows = [engine.row(i) for i in recent[1:5] if engine.has_movie(i)]
-        if rows:
-            st.markdown(ui.section_head("Continue exploring", "recently opened"),
-                        unsafe_allow_html=True)
-            movie_card.render_grid(rows, key="home_recent", columns=4)
-
-    # ── Rating-driven rows (only when the TMDB metadata is present) ─────────
-    rated = df["rating"].notna()
-    if rated.any():
-        votes = df["vote_count"].fillna(0)
-
-        top = df.loc[rated & (votes >= 500)].sort_values(["rating", "vote_count"], ascending=False)
-        if len(top) >= 4:
-            st.markdown(
-                ui.section_head("Top rated", "rating ≥ 7 with a real audience"),
-                unsafe_allow_html=True,
+            movie_card.render_row(
+                "From your watchlist",
+                rows,
+                key="home_saved",
+                note=f"{saved['total']} saved",
+                top10_ids=top10_ids,
             )
-            movie_card.render_grid(_rows(top.head(4)), key="home_top", columns=4)
 
-        gems = df.loc[rated & (df["rating"] >= 7.5) & (votes < 600)]
-        gems = gems.sort_values("rating", ascending=False)
-        if len(gems) >= 4:
-            st.markdown(
-                ui.section_head("Hidden gems", "loved by few, unknown to most"),
-                unsafe_allow_html=True,
-            )
-            movie_card.render_grid(_rows(gems.head(4)), key="home_gems", columns=4)
-
-    if df["year"].notna().any():
-        recent = df.loc[df["year"] >= 2014].sort_values("year", ascending=False)
-        if len(recent) >= 4:
-            st.markdown(
-                ui.section_head("Recently released", "newest in the catalogue"),
-                unsafe_allow_html=True,
-            )
-            movie_card.render_grid(_rows(recent.head(4)), key="home_recent_years", columns=4)
-
-    # ── Catalogue facts ─────────────────────────────────────────────────────
+    # ── Catalogue at a glance ───────────────────────────────────────────────
     st.markdown(ui.section_head("Catalogue at a glance"), unsafe_allow_html=True)
     k1, k2, k3, k4 = st.columns(4)
     genre_total = df["genres"].explode().nunique()
@@ -235,8 +257,11 @@ def _surprise(engine) -> None:
     nonce = st.session_state.get("roulette_nonce", 0) + 1
     st.session_state["roulette_nonce"] = nonce
     pick = recommendation_service.surprise_me(
-        engine, nonce=nonce, exclude_ids={int(st.session_state["roulette_id"])}
-        if st.session_state.get("roulette_id") else None,
+        engine,
+        nonce=nonce,
+        exclude_ids={int(st.session_state["roulette_id"])}
+        if st.session_state.get("roulette_id")
+        else None,
     )
     if pick is not None:
         st.session_state["roulette_id"] = int(pick["movie_id"])

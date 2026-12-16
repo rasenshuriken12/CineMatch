@@ -2,7 +2,6 @@
    CineMatch — visual layer
    A restrained, poster-led system: one accent, hairline borders, generous
    spacing, and typography doing the work instead of decoration.
-   No control is hidden and no focus outline is removed.
    ─────────────────────────────────────────────────────────────────────────── */
 
 /* Colours come from CSS variables so the light and dark palettes are a single
@@ -54,8 +53,15 @@ html, body, [class*="css"] {
   color: var(--text);
 }
 
-header[data-testid="stHeader"] { background: transparent; height: auto; min-height: 3rem; }
-#MainMenu, footer, div[data-testid="stToolbar"] { visibility: hidden; }
+/* ── FIXED: Keep the header alive so the >> sidebar toggle stays visible ── */
+header[data-testid="stHeader"] {
+  background: transparent !important;
+  height: auto !important;
+  min-height: 3rem !important;
+}
+
+/* Hide footer only, keep toolbar visible for the toggle */
+footer { visibility: hidden; }
 
 .block-container {
   padding: 2.6rem 2.8rem 4.5rem;
@@ -376,7 +382,6 @@ div[data-baseweb="popover"] div[role="listbox"] { background: var(--card); }
   display: block;
 }
 
-/* Typographic poster: duotone field + grain + inner frame + set title. */
 .poster-typo {
   background:
     radial-gradient(120% 80% at 18% 6%, rgba(255, 255, 255, 0.11), transparent 58%),
@@ -452,7 +457,6 @@ div[data-baseweb="popover"] div[role="listbox"] { background: var(--card); }
   display: none;
 }
 
-/* Real artwork: title sits on a scrim so it stays legible. */
 .poster-scrim {
   position: absolute;
   inset: auto 0 0 0;
@@ -470,7 +474,6 @@ div[data-baseweb="popover"] div[role="listbox"] { background: var(--card); }
 .poster-lg .poster-title { font-size: calc(var(--fs, 1rem) * 1.15); }
 
 /* ── Movie card ───────────────────────────────────────────────────────────── */
-/* Cards are real Streamlit containers, so the buttons live inside the card. */
 div[class*="st-key-mcard"] {
   background: var(--card);
   border: 1px solid var(--line);
@@ -504,7 +507,6 @@ div[class*="st-key-mcard"] .stButton > button[kind="primary"] {
   color: var(--accent);
 }
 
-/* The poster carries the title, so no second copy under it. */
 .card-title { display: none; }
 
 .card-title-legacy {
@@ -680,7 +682,6 @@ div[class*="st-key-detail"] {
   border: 1px solid var(--line);
   padding: 0.9rem 1rem;
   background: var(--surface);
-  /* Fixed height so the action button under every card lines up in the grid. */
   min-height: 132px;
   display: flex;
   flex-direction: column;
@@ -769,7 +770,6 @@ div[data-testid="stAlert"] {
   .cmp-label { text-align: left; }
 }
 
-
 /* ── Widget internals that do not inherit our variables ───────────────────── */
 div[data-baseweb="select"] > div,
 div[data-baseweb="select"] div[role="button"] {
@@ -826,11 +826,9 @@ div[data-testid="stCaptionContainer"], .stCaption, small { color: var(--dim) !im
 
 hr { border-color: var(--line) !important; }
 
-/* Radio / checkbox labels inside the page body (not the sidebar nav). */
 div[data-testid="stRadio"] label p, div[data-testid="stCheckbox"] label p,
 div[data-testid="stToggle"] label p { color: var(--text) !important; }
 
-/* ── Rank comparison table (replaces st.dataframe, which is canvas-drawn) ──── */
 .rank-table {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -864,31 +862,26 @@ div[data-testid="stToggle"] label p { color: var(--text) !important; }
 
 .rank-cell:nth-last-child(-n + 2) { border-bottom: none; }
 
-/* Watchlist manage rows read as a light table, not stacked forms. */
 div[class*="st-key-wlrow"] { border-bottom: 1px solid var(--line); }
 
-/* Placeholders and native form text must follow the palette, not the UA default. */
 .stTextInput input::placeholder, .stTextArea textarea::placeholder {
   color: var(--dim) !important;
   opacity: 1;
 }
 
-/* Cards need a little separation from a light background. */
 div[class*="st-key-mcard"], .kpi, .panel, .mood-card {
   box-shadow: 0 1px 2px var(--card-shadow);
 }
 
 :root { --card-shadow: rgba(0, 0, 0, 0.28); }
 
-/* Streamlit's theme is fixed at start-up, so the widget accent is re-pointed
-   here for the light palette. */
 div[data-baseweb="slider"] div[role="slider"] { background-color: var(--accent) !important; }
 div[data-baseweb="slider"] [data-testid="stSliderTrack"] div { background-color: var(--accent) !important; }
 div[data-testid="stSlider"] div[role="slider"] { border-color: var(--accent) !important; }
 div[data-testid="stCheckbox"] div[data-baseweb="checkbox"] div:first-child { border-color: var(--line-strong) !important; }
 div[data-testid="stCheckbox"] input:checked + div { background-color: var(--accent) !important; border-color: var(--accent) !important; }
 
-/* ── Genre chips: one hue per genre, tinted from the chip's own --h ───────── */
+/* ── Genre chips ──────────────────────────────────────────────────────────── */
 .chip-genre {
   background: color-mix(in srgb, var(--h) 16%, transparent);
   border-color: color-mix(in srgb, var(--h) 38%, transparent);
@@ -905,7 +898,7 @@ div[data-testid="stCheckbox"] input:checked + div { background-color: var(--acce
   flex: 0 0 auto;
 }
 
-/* ── Rating badge over the poster ─────────────────────────────────────────── */
+/* ── Rating badge ─────────────────────────────────────────────────────────── */
 .rating-badge {
   position: absolute;
   top: 8px;
@@ -924,7 +917,7 @@ div[data-testid="stCheckbox"] input:checked + div { background-color: var(--acce
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
 }
 
-/* ── Depth: a touch of gradient on cards and the hero ─────────────────────── */
+/* ── Depth ────────────────────────────────────────────────────────────────── */
 div[class*="st-key-mcard"] {
   background-image: linear-gradient(160deg, var(--tint), transparent 42%);
 }
@@ -936,7 +929,7 @@ div[class*="st-key-mcard"] {
     linear-gradient(118deg, var(--surface-2) 0%, var(--bg) 100%);
 }
 
-/* ── Buttons with Material icons: keep the icon optically aligned ─────────── */
+/* ── Buttons with Material icons ──────────────────────────────────────────── */
 .stButton > button [data-testid="stIconMaterial"] {
   font-size: 1.02em;
   margin-right: 0.18rem;
@@ -952,7 +945,6 @@ div[class*="st-key-mcard"] .stButton > button [data-testid="stIconMaterial"] {
 @media (max-width: 900px) {
   .block-container { padding: 1.1rem 0.85rem 3rem; }
 
-  /* Streamlit stacks columns below this width; tighten the rhythm. */
   .hero { padding: 1rem; gap: 0.9rem; border-radius: 12px; }
   .hero h1 { font-size: 1.45rem; }
   .hero p { font-size: 0.85rem; }
@@ -975,11 +967,7 @@ div[class*="st-key-mcard"] .stButton > button [data-testid="stIconMaterial"] {
   .panel { padding: 0.85rem; }
   .cmp-row { grid-template-columns: 1fr; gap: 0.1rem; padding: 0.4rem 0; }
   .cmp-label { text-align: left; min-width: 0; }
-}
 
-@media (max-width: 900px) {
-  /* Streamlit stacks columns on narrow screens, so posters would otherwise
-     stretch to the full viewport width. */
   .hero .poster { max-width: 130px; }
   div[class*="st-key-mcard"] .poster { max-width: 180px; }
 }
@@ -1015,4 +1003,248 @@ section[data-testid="stSidebar"] label[data-testid="stRadioOption"]:nth-child(8)
 
 section[data-testid="stSidebar"] label[data-testid="stRadioOption"][data-selected="true"] p::before {
   color: var(--accent);
+}
+
+/* ───────────────────────────────────────────────────────────────────────────
+   PRIME VIDEO STYLE CARDS
+   - Rating gold pill top-left INSIDE poster
+   - TOP 10 red square top-right INSIDE poster
+   - Subtle hover (small lift only)
+   - Bottom-right: "More details" pill + hollow/filled bookmark circle
+   ─────────────────────────────────────────────────────────────────────────── */
+
+div[class*="st-key-mcard"] {
+  position: relative;
+  background: transparent !important;
+  border: none !important;
+  border-radius: 10px !important;
+  padding: 0 !important;
+  box-shadow: none !important;
+  overflow: hidden;
+  transition: transform 160ms ease, box-shadow 160ms ease;
+}
+div[class*="st-key-mcard"] > div[data-testid="stVerticalBlock"] {
+  gap: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+}
+/* Subtle hover — same size, slight lift */
+div[class*="st-key-mcard"]:hover {
+  transform: translateY(-2px);
+  z-index: 20;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55);
+}
+
+/* Poster container — position context for badges */
+.pv-card { position: relative; border-radius: 10px; overflow: hidden; }
+.pv-poster-wrap {
+  position: relative;
+  aspect-ratio: 2 / 3;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--surface-2);
+}
+.pv-poster-wrap .poster {
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+/* Gold rating pill — top-left ON poster */
+.pv-poster-wrap .rating-badge,
+.pv-poster-wrap .pv-rating-top {
+  position: absolute !important;
+  top: 8px !important;
+  left: 8px !important;
+  right: auto !important;
+  z-index: 6;
+  background: linear-gradient(140deg, #FFD166, #F5A623) !important;
+  color: #0B0C14 !important;
+  font-size: 0.66rem;
+  font-weight: 800;
+  padding: 0.16rem 0.44rem !important;
+  border-radius: 5px !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+  letter-spacing: 0.01em;
+}
+
+/* Red TOP 10 square — top-right ON poster */
+.pv-top10-badge {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 6;
+  background: #E50914;
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 4px;
+  font-size: 0.5rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+}
+.pv-top10-badge strong {
+  font-size: 0.78rem;
+  margin-top: 0.06rem;
+}
+
+/* Hover overlay */
+.pv-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 0.8rem 0.7rem 3.2rem;
+  background: linear-gradient(
+    to top,
+    rgba(6, 7, 12, 0.99) 0%,
+    rgba(6, 7, 12, 0.92) 42%,
+    rgba(6, 7, 12, 0.45) 68%,
+    transparent 90%
+  );
+  opacity: 0;
+  transition: opacity 200ms ease;
+  pointer-events: none;
+}
+div[class*="st-key-mcard"]:hover .pv-overlay { opacity: 1; }
+
+.pv-info { display: flex; flex-direction: column; gap: 0.25rem; }
+.pv-title {
+  font-size: 0.9rem;
+  font-weight: 750;
+  line-height: 1.18;
+  color: #ffffff;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.pv-meta {
+  font-size: 0.66rem;
+  color: rgba(255, 255, 255, 0.86);
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem;
+}
+.pv-meta-2 { color: rgba(255, 255, 255, 0.66); }
+.pv-score { color: var(--accent); font-weight: 700; margin-left: auto; }
+.pv-genres { display: flex; flex-wrap: wrap; gap: 0.2rem; }
+.pv-genres .chip { font-size: 0.56rem; padding: 0.05rem 0.3rem; }
+.pv-money { font-size: 0.64rem; color: #9BE7A6; font-weight: 600; }
+.pv-credits { font-size: 0.62rem; color: rgba(255, 255, 255, 0.72); line-height: 1.35; }
+.pv-credits b { color: var(--accent); font-weight: 700; margin-right: 0.15rem; }
+.pv-reason { font-size: 0.64rem; color: #5BE3A0; font-weight: 600; }
+
+/* Bottom action row */
+div[class*="st-key-mcard"] [data-testid="stHorizontalBlock"] {
+  position: absolute;
+  left: 0.45rem;
+  right: 0.45rem;
+  bottom: 0.45rem;
+  z-index: 12;
+  gap: 0.4rem !important;
+  align-items: center;
+  margin: 0 !important;
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 160ms ease, transform 160ms ease;
+}
+div[class*="st-key-mcard"]:hover [data-testid="stHorizontalBlock"] {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* "More details" pill */
+div[class*="st-key-mcard"] [data-testid="stHorizontalBlock"] > div:first-child {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+}
+div[class*="st-key-mcard"] [data-testid="stHorizontalBlock"] > div:first-child button {
+  background: rgba(35, 39, 47, 0.88) !important;
+  border: 1px solid rgba(255, 255, 255, 0.22) !important;
+  border-radius: 6px !important;
+  color: #ffffff !important;
+  font-size: 0.7rem !important;
+  font-weight: 600 !important;
+  padding: 0.35rem 0.55rem !important;
+  min-height: 1.9rem !important;
+  width: 100% !important;
+  white-space: nowrap !important;
+  backdrop-filter: blur(8px);
+}
+
+/* Circular bookmark button */
+div[class*="st-key-mcard"] [data-testid="stHorizontalBlock"] > div:last-child {
+  flex: 0 0 1.9rem !important;
+  width: 1.9rem !important;
+  min-width: 1.9rem !important;
+}
+div[class*="st-key-mcard"] [data-testid="stHorizontalBlock"] > div:last-child button {
+  background: rgba(255, 255, 255, 0.16) !important;
+  border: 1px solid rgba(255, 255, 255, 0.32) !important;
+  color: #ffffff !important;
+  width: 1.9rem !important;
+  min-width: 1.9rem !important;
+  height: 1.9rem !important;
+  min-height: 1.9rem !important;
+  padding: 0 !important;
+  border-radius: 50% !important;
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(8px);
+  transition: transform 120ms ease, background 120ms ease;
+}
+div[class*="st-key-mcard"] [data-testid="stHorizontalBlock"] > div:last-child button:hover {
+  background: var(--accent) !important;
+  border-color: var(--accent) !important;
+  transform: scale(1.06);
+}
+div[class*="st-key-mcard"] [data-testid="stHorizontalBlock"] > div:last-child button p {
+  display: none !important;
+}
+div[class*="st-key-mcard"] [data-testid="stHorizontalBlock"] > div:last-child button [data-testid="stIconMaterial"] {
+  font-size: 1rem !important;
+  margin: 0 !important;
+}
+
+/* Shelf horizontal scroller */
+div[class*="st-key-row_"] {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 1rem 0.4rem 1.4rem;
+  scrollbar-width: thin;
+}
+div[class*="st-key-row_"]::-webkit-scrollbar { height: 5px; }
+div[class*="st-key-row_"]::-webkit-scrollbar-thumb {
+  background: var(--line-strong);
+  border-radius: 99px;
+}
+
+div[class*="st-key-row_"] > div {
+  flex: 0 0 172px;
+  width: 172px;
+  max-width: 172px;
+}
+
+@media (hover: none) {
+  .pv-overlay { opacity: 1; }
+  div[class*="st-key-mcard"] [data-testid="stHorizontalBlock"] {
+    opacity: 1; transform: none;
+  }
+}
+@media (max-width: 900px) {
+  div[class*="st-key-row_"] > div {
+    flex: 0 0 145px;
+    width: 145px; max-width: 145px;
+  }
 }

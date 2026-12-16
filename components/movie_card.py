@@ -1,8 +1,4 @@
-"""Reusable movie card with working actions.
-
-The card body is HTML (fast, consistent typography); the actions are real
-Streamlit buttons inside the same container, so they can never be decorative.
-"""
+"""Prime Video–style movie cards with rating, TOP 10, metadata, and bookmark."""
 
 from __future__ import annotations
 
@@ -16,116 +12,176 @@ from database import database
 from services import poster_service
 
 
-def card_html(
+def _is_missing(value) -> bool:
+    if value is None:
+        return True
+    if isinstance(value, float) and pd.isna(value):
+        return True
+    if isinstance(value, str) and not value.strip():
+        return True
+    return False
+
+
+def _fmt_money(value) -> str:
+    if _is_missing(value) or float(value) <= 0:
+        return ""
+    v = float(value)
+    if v >= 1_000_000_000:
+        return f"${v / 1_000_000_000:.1f}B"
+    if v >= 1_000_000:
+        return f"${v / 1_000_000:.0f}M"
+    if v >= 1_000:
+        return f"${v / 1_000:.0f}K"
+    return f"${v:.0f}"
+
+
+def _cast_list(value) -> list[str]:
+    if isinstance(value, (list, tuple)):
+        return [str(c).strip() for c in value if str(c).strip()]
+    if isinstance(value, str) and value.strip():
+        return [c.strip() for c in value.split(",") if c.strip()]
+    return []
+
+
+def _overlay_html(
     row: pd.Series | dict,
     *,
-    rank: int | None = None,
+    poster_uri: str | None,
     score: float | None = None,
     reasons: Sequence[str] | None = None,
-    poster_uri: str | None = None,
-    show_overview: bool = True,
+    in_top10: bool = False,
 ) -> str:
-    """Poster + title + meta + overview (+ reasons) as one HTML block."""
     get = row.get if isinstance(row, dict) else (lambda k, d=None: row.get(k, d))
+
     title = str(get("title", ""))
     genres = list(get("genres") or [])
     year = get("year")
-
-    rank_html = f'<span class="rank-badge">{rank}</span>' if rank else ""
-
-    # One restrained meta line: year · genre · score. Chips are reserved for
-    # the detail view, where they carry real information instead of decoration.
-    runtime = get("runtime")
-    bits = []
-    if year is not None and not (isinstance(year, float) and pd.isna(year)):
-        bits.append(ui.esc(int(year)))
-    if runtime is not None and not (isinstance(runtime, float) and pd.isna(runtime)):
-        bits.append(f"{int(runtime)}m")
-    meta = ' <span class="cm-dot">·</span> '.join(bits)
-    if genres:
-        meta += " " + ui.genre_chip(genres[0])
-    if score is not None:
-        meta += f'<span class="cm-score">{score:.0%}</span>'
     rating = get("rating")
-    badge = ui.rating_badge(
-        rating if not (isinstance(rating, float) and pd.isna(rating)) else None,
-        get("vote_count"),
+    runtime = get("runtime")
+    language = get("language")
+    vote_count = get("vote_count")
+    popularity = get("popularity")
+    director = get("director")
+    cast = _cast_list(get("cast"))
+    budget = get("budget")
+    revenue = get("revenue")
+
+    # Top-left: gold rating pill (in poster)
+    rating_html = ""
+    if rating is not None and not _is_missing(rating):
+        rating_html = f'<span class="rating-badge pv-rating-top">★ {float(rating):.1f}</span>'
+
+    # Top-right: red TOP 10 square (in poster)
+    badge_html = (
+        '<div class="pv-top10-badge"><span>TOP</span><strong>10</strong></div>'
+        if in_top10 else ""
     )
 
-    # A single clamped reason line, not a bullet list: the card stays scannable.
-    reason_html = ""
-    if reasons:
-        joined = " · ".join(str(r) for r in list(reasons)[:1])
-        reason_html = f'<div class="card-reason">{ui.esc(joined)}</div>'
+    # Line 1 meta: year · runtime · language
+    line1 = []
+    if year is not None and not _is_missing(year):
+        line1.append(str(int(year)))
+    if runtime is not None and not _is_missing(runtime):
+        line1.append(f"{int(runtime)}m")
+    if language is not None and not _is_missing(language):
+        line1.append(str(language).upper())
+    meta1 = ' <span class="cm-dot">·</span> '.join(line1)
 
-    # The poster carries the title, so the card does not repeat it.
+    # Line 2 meta: votes · popularity · score
+    line2 = []
+    if vote_count is not None and not _is_missing(vote_count):
+        line2.append(f"{int(vote_count):,} votes")
+    if popularity is not None and not _is_missing(popularity):
+        line2.append(f"pop {float(popularity):.0f}")
+    if score is not None:
+        line2.append(f'<span class="pv-score">{score:.0%} match</span>')
+    meta2 = ' <span class="cm-dot">·</span> '.join(line2)
+
+    # Budget → Revenue
+    money_bits = []
+    b, r = _fmt_money(budget), _fmt_money(revenue)
+    if b and r:
+        money_bits.append(f"{b} → {r}")
+    elif b:
+        money_bits.append(f"{b} budget")
+    elif r:
+        money_bits.append(f"{r} gross")
+    money_html = f'<div class="pv-money">{ui.esc(" · ".join(money_bits))}</div>' if money_bits else ""
+
+    # Director + Cast
+    credits_bits = []
+    if director is not None and not _is_missing(director):
+        credits_bits.append(f"<b>Dir</b> {ui.esc(director)}")
+    if cast:
+        credits_bits.append(f"<b>Cast</b> {ui.esc(', '.join(cast[:3]))}")
+    credits_html = f'<div class="pv-credits">{" · ".join(credits_bits)}</div>' if credits_bits else ""
+
+    genres_html = "".join(ui.genre_chip(g) for g in genres[:3])
+    reason_html = f'<div class="pv-reason">{ui.esc(reasons[0])}</div>' if reasons else ""
+
     return (
-        f'<div style="position:relative">{rank_html}{badge}'
-        f'{ui.poster(get("movie_id"), title, genres[0] if genres else "", poster_uri)}</div>'
-        f'<div class="card-meta">{meta}</div>'
-        f"{reason_html}"
+        f'<div class="pv-card">'
+        f'<div class="pv-poster-wrap">'
+        f'{rating_html}{badge_html}'
+        f'{ui.poster(get("movie_id"), title, genres[0] if genres else "", poster_uri)}'
+        f'<div class="pv-overlay">'
+        f'<div class="pv-info">'
+        f'<div class="pv-title">{ui.esc(title)}</div>'
+        f'<div class="pv-meta">{meta1}</div>'
+        f'<div class="pv-meta pv-meta-2">{meta2}</div>'
+        f'<div class="pv-genres">{genres_html}</div>'
+        f'{money_html}{credits_html}{reason_html}'
+        f'</div>'
+        f'</div>'
+        f'</div>'
+        f'</div>'
     )
+
+
+def _actions(movie_id: int, title: str, key: str, actions: Iterable[str]) -> None:
+    actions = tuple(actions)
+    saved = database.is_saved(movie_id)
+
+    left, right = st.columns([5, 1.2], gap="small")
+    with left:
+        if "details" in actions:
+            if st.button("More details", key=f"det_{movie_id}_{key}", use_container_width=True):
+                app_state.open_details(movie_id)
+                st.rerun()
+    with right:
+        if "save" in actions:
+            if st.button(
+                "",
+                key=f"save_{movie_id}_{key}",
+                icon=":material/bookmark:" if saved else ":material/bookmark_border:",
+                help="Remove from watchlist" if saved else "Save to watchlist",
+                use_container_width=True,
+            ):
+                app_state.toggle_save(movie_id, title)
+                st.rerun()
 
 
 def render_card(
     row: pd.Series | dict,
     *,
     key: str,
-    rank: int | None = None,
     score: float | None = None,
     reasons: Sequence[str] | None = None,
     poster_uri: str | None = None,
-    show_overview: bool = True,
     actions: Iterable[str] = ("details", "save"),
+    in_top10: bool = False,
 ) -> None:
-    """Render one card with its action buttons."""
     get = row.get if isinstance(row, dict) else (lambda k, d=None: row.get(k, d))
     movie_id = int(get("movie_id"))
     title = str(get("title", ""))
-    actions = tuple(actions)
 
     with st.container(key=f"mcard_{movie_id}_{key}"):
         st.markdown(
-            card_html(
-                row,
-                rank=rank,
-                score=score,
-                reasons=reasons,
-                poster_uri=poster_uri,
-                show_overview=show_overview,
-            ),
+            _overlay_html(row, poster_uri=poster_uri, score=score,
+                          reasons=reasons, in_top10=in_top10),
             unsafe_allow_html=True,
         )
-        cols = st.columns(len(actions), gap="small")
-        for col, action in zip(cols, actions):
-            with col:
-                if action == "details":
-                    if st.button("Details", key=f"det_{movie_id}_{key}", width="stretch",
-                                 icon=":material/info:"):
-                        app_state.open_details(movie_id)
-                        st.rerun()
-                elif action == "save":
-                    saved = database.is_saved(movie_id)
-                    if st.button(
-                        "Saved" if saved else "Save",
-                        key=f"save_{movie_id}_{key}",
-                        width="stretch",
-                        icon=":material/bookmark_added:" if saved else ":material/bookmark_add:",
-                    ):
-                        now_saved = app_state.toggle_save(movie_id, title)
-                        st.toast(("Saved to your watchlist" if now_saved else "Removed from watchlist"))
-                        st.rerun()
-                elif action == "remove":
-                    if st.button("Remove", key=f"rm_{movie_id}_{key}", width="stretch",
-                                 icon=":material/delete:"):
-                        database.remove(movie_id)
-                        st.toast("Removed from your watchlist")
-                        st.rerun()
-                elif action == "similar":
-                    if st.button("Similar", key=f"sim_{movie_id}_{key}", width="stretch",
-                                 icon=":material/auto_awesome:"):
-                        app_state.seed_movie(movie_id)
-                        st.rerun()
+        _actions(movie_id, title, key, actions)
 
 
 def render_grid(
@@ -136,14 +192,9 @@ def render_grid(
     scores: Sequence[float] | None = None,
     reasons: Sequence[Sequence[str]] | None = None,
     actions: Iterable[str] = ("details", "save"),
-    show_overview: bool = True,
     posters: dict[int, str] | None = None,
+    top10_ids: set[int] | None = None,
 ) -> None:
-    """Lay cards out in a fixed-column grid.
-
-    Posters are resolved once for the whole grid (bounded, cached), not per card.
-    """
-    # Accept a DataFrame too: `if not df` raises in pandas.
     if isinstance(rows, pd.DataFrame):
         rows = [row for _, row in rows.iterrows()]
     else:
@@ -159,18 +210,59 @@ def render_grid(
     if posters is None:
         posters = poster_service.ensure_posters(rows)
 
+    top10_ids = top10_ids or set()
+
     for start in range(0, len(rows), columns):
         chunk = rows[start : start + columns]
         cols = st.columns(columns, gap="medium")
         for offset, row in enumerate(chunk):
             idx = start + offset
+            movie_id = int(row["movie_id"] if not isinstance(row, dict) else row["movie_id"])
             with cols[offset]:
                 render_card(
                     row,
                     key=f"{key}_{idx}",
                     score=None if scores is None else scores[idx],
                     reasons=None if reasons is None else reasons[idx],
-                    poster_uri=posters.get(int(row["movie_id"] if not isinstance(row, dict) else row["movie_id"])),
+                    poster_uri=posters.get(movie_id),
                     actions=actions,
-                    show_overview=show_overview,
+                    in_top10=movie_id in top10_ids,
                 )
+
+
+def render_row(
+    heading: str,
+    rows: Sequence[pd.Series | dict],
+    *,
+    key: str,
+    note: str = "",
+    scores: Sequence[float] | None = None,
+    top10_ids: set[int] | None = None,
+) -> None:
+    rows = [r for _, r in rows.iterrows()] if isinstance(rows, pd.DataFrame) else list(rows)
+    if not rows:
+        return
+
+    if heading:
+        st.markdown(ui.section_head(heading, note), unsafe_allow_html=True)
+
+    posters = poster_service.ensure_posters(rows)
+    top10_ids = top10_ids or set()
+
+    with st.container(horizontal=True, key=f"row_{key}"):
+        for index, row in enumerate(rows):
+            movie_id = int(row["movie_id"] if not isinstance(row, dict) else row["movie_id"])
+            title = str(row["title"] if not isinstance(row, dict) else row["title"])
+            score = None if scores is None else scores[index]
+
+            with st.container(key=f"mcard_{movie_id}_{key}"):
+                st.markdown(
+                    _overlay_html(
+                        row,
+                        poster_uri=posters.get(movie_id),
+                        score=score,
+                        in_top10=(movie_id in top10_ids),
+                    ),
+                    unsafe_allow_html=True,
+                )
+                _actions(movie_id, title, key, ("details", "save"))
