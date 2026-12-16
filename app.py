@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 import streamlit as st
-import streamlit.components.v1 as components
 
 from components import app_state, movie_details, sidebar, theme
 from services import poster_service
@@ -65,69 +64,38 @@ def main() -> None:
     app_state.apply_pending_nav()
     poster_service.begin_render()
 
-    # ── FIX 1: Hide Streamlit's broken native toggle completely ──
-    # ── FIX 2: Make space at the top so our custom button doesn't overlap content ──
+    # ── Keep Streamlit's NATIVE sidebar toggle (the >> chevrons) visible ──
+    # Remove the custom ☰ button and stop hiding the native controls.
     st.markdown(
         """
         <style>
-          header[data-testid="stHeader"] { display: none !important; }
-          [data-testid="collapsedControl"], 
-          [data-testid="stSidebarCollapsedControl"] { display: none !important; }
-          
-          /* Push the main content down slightly so the custom button floats in empty space */
-          .block-container { padding-top: 4rem !important; }
-          
-          /* Style our custom button */
-          #custom-sidebar-btn {
-              position: fixed;
-              top: 15px;
-              left: 15px;
-              z-index: 999999;
-              background: #7C6BFF; /* Blue theme accent */
-              color: white;
-              border: none;
-              border-radius: 8px;
-              width: 40px;
-              height: 40px;
-              font-size: 20px;
-              cursor: pointer;
-              display: flex;
-              align-items: center;
-              justify-content: center;
-              box-shadow: 0 4px 12px rgba(0,0,0,0.4);
-              transition: background 0.2s;
+          /* Make sure the native open/close buttons are never hidden */
+          [data-testid="collapsedControl"],
+          [data-testid="stSidebarCollapsedControl"],
+          [data-testid="stSidebarCollapseButton"] {
+              display: flex !important;
+              visibility: visible !important;
+              opacity: 1 !important;
+              z-index: 999999 !important;
           }
-          #custom-sidebar-btn:hover {
-              background: #6250E8;
+
+          /* Style the native >> button to match the theme */
+          [data-testid="collapsedControl"] button,
+          [data-testid="stSidebarCollapsedControl"] button,
+          [data-testid="stSidebarCollapseButton"] button {
+              background: var(--surface) !important;
+              border: 1px solid var(--line) !important;
+              border-radius: 8px !important;
+              color: var(--text) !important;
+          }
+
+          /* Keep the header transparent but non-blocking */
+          header[data-testid="stHeader"] {
+              background: transparent !important;
           }
         </style>
-        """, 
-        unsafe_allow_html=True
-    )
-
-    # ── FIX 3: Inject the custom floating button and its logic ──
-    components.html(
-        """
-        <script>
-            // Create the button element
-            const btn = window.parent.document.createElement('button');
-            btn.id = 'custom-sidebar-btn';
-            btn.innerHTML = '&#9776;'; // ☰ Hamburger icon
-            
-            // When clicked, find Streamlit's native toggle and click it
-            btn.onclick = function() {
-                const nativeBtn = window.parent.document.querySelector('[data-testid="collapsedControl"] button, [data-testid="stSidebarCollapseButton"] button');
-                if (nativeBtn) {
-                    nativeBtn.click();
-                }
-            };
-            
-            // Add it to the page
-            window.parent.document.body.appendChild(btn);
-        </script>
         """,
-        height=0,
-        width=0,
+        unsafe_allow_html=True
     )
 
     page = sidebar.render(engine)
